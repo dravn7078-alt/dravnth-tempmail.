@@ -24,7 +24,7 @@ body {
   background-image: radial-gradient(var(--dot) 1.6px, transparent 1.6px);
   background-size: 22px 22px;
   color: var(--ink);
-  font-family: ui-monospace, "Courier New", Courier, monospace;
+  font-family: var(--font-mono), ui-monospace, "Courier New", Courier, monospace;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -66,8 +66,8 @@ body {
 }
 
 .brand-title {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
   font-size: 22px;
   letter-spacing: -0.01em;
   text-transform: uppercase;
@@ -97,8 +97,8 @@ body {
 .hero-title {
   margin: 0;
   color: var(--purple);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
   font-size: 38px;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -118,7 +118,8 @@ body {
   border: 4px solid var(--ink);
   border-radius: 18px;
   padding: 18px 12px;
-  font-weight: 800;
+  font-family: var(--font-mono), ui-monospace, "Courier New", Courier, monospace;
+  font-weight: 700;
   font-size: 17px;
   word-break: break-all;
   min-height: 62px;
@@ -138,7 +139,7 @@ body {
   border-radius: 18px;
   box-shadow: 6px 6px 0 var(--ink);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-weight: 800;
   font-size: 16px;
   text-transform: uppercase;
@@ -191,7 +192,7 @@ body {
   border: 4px solid var(--ink);
   border-radius: 14px;
   box-shadow: 4px 4px 0 var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-weight: 800;
   font-size: 15px;
   text-transform: uppercase;
@@ -258,7 +259,7 @@ body {
   color: var(--paper);
   border-radius: 12px;
   padding: 8px 14px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-weight: 800;
   font-size: 14px;
   text-transform: uppercase;
@@ -273,8 +274,8 @@ body {
 .empty h3 {
   margin: 14px 0 8px;
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
   font-size: 20px;
   text-transform: uppercase;
 }
@@ -297,7 +298,7 @@ body {
 }
 
 .mail-item:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-.mail-subj { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-subj { font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail-from { margin-top: 4px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .acc-list { display: flex; flex-direction: column; gap: 10px; }
@@ -336,8 +337,8 @@ body {
 
 .detail-title {
   margin: 0 0 6px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
   font-size: 20px;
   text-align: left;
 }
