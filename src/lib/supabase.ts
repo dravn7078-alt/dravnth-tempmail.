@@ -1,25 +1,56 @@
+
 import { createClient } from "@supabase/supabase-js";
 import { env } from "./env";
 
-// Membaca role dari key JWT (legacy). Key tidak pernah ditampilkan atau dicatat.
-function describeKey(key: string): string {
-  const trimmed = key.trim();
-  const hasSpace = trimmed !== key;
-  if (trimmed.startsWith("sb_secret_")) return `format sb_secret (tidak didukung library ini)${hasSpace ? ", ada spasi/baris baru" : ""}`;
-  if (trimmed.startsWith("sb_publishable_")) return `format sb_publishable${hasSpace ? ", ada spasi/baris baru" : ""}`;
-  try {
-    const payload = JSON.parse(Buffer.from(trimmed.split(".")[1] ?? "", "base64url").toString("utf8"));
-    return `JWT role=${payload.role}${hasSpace ? ", ada spasi/baris baru" : ""}`;
-  } catch {
-    return `tidak dikenali, panjang=${trimmed.length}${hasSpace ? ", ada spasi/baris baru" : ""}`;
-  }
-}
+// Hanya digunakan di server.
+// Jangan pernah import file ini ke komponen client.
 
-// Hanya dipakai di server. Service role melewati RLS, jadi jangan pernah diimpor di komponen client.
 export function getSupabase() {
+  const url = env.supabaseUrl();
   const key = env.supabaseServiceRoleKey();
-  console.log("Supabase key:", describeKey(key));
-  return createClient(env.supabaseUrl().trim(), key.trim(), {
-    auth: { persistSession: false, autoRefreshToken: false },
+
+  // Pemeriksaan jenis key tanpa mencetak isi key.
+  let keyRole = "unknown";
+
+  if (key.startsWith("sb_secret_")) {
+    keyRole = "secret_key";
+  } else if (key.startsWith("sb_publishable_")) {
+    keyRole = "publishable_key";
+  } else {
+    try {
+      const payload = JSON.parse(
+        Buffer.from(
+          key.split(".")[1],
+          "base64url"
+        ).toString("utf8")
+      );
+
+      keyRole = payload.role || "unknown";
+    } catch {
+      keyRole = "invalid_or_unknown";
+    }
+  }
+
+  console.info("[DRAVNTH SUPABASE CHECK]", {
+    host: new URL(url).host,
+    keyRole,
+    keyLength: key.length,
+  });
+
+  if (
+    keyRole === "publishable_key" ||
+    keyRole === "invalid_or_unknown"
+  ) {
+    throw new Error(
+      "SUPABASE_SERVICE_ROLE_KEY bukan Secret API Key atau service_role JWT yang valid"
+    );
+  }
+
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
   });
 }
