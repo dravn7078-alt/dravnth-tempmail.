@@ -1,0 +1,11 @@
+# Next.js App Router di-deploy otomatis oleh Netlify (adapter bawaan Netlify).
+# Tidak perlu menyebut plugin atau publish directory secara manual.
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Folder Scheduled Functions (netlify/functions/cleanup.mts).
+[functions]
+  directory = "netlify/functions"
