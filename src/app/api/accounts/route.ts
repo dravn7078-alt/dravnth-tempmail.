@@ -58,6 +58,8 @@ export async function POST(req: Request) {
       );
     }
     if (error?.code !== "23505") {
+      // Catat penyebab asli ke log Netlify (Functions > logs) agar mudah dilacak.
+      console.error("Insert inbox gagal:", { code: error?.code, message: error?.message, details: error?.details, hint: error?.hint });
       return NextResponse.json({ error: "Gagal membuat inbox" }, { status: 500 });
     }
     if (isCustom) {
