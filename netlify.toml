@@ -1,10 +1,12 @@
 # Next.js App Router di-deploy otomatis oleh Netlify (adapter bawaan Netlify).
-# Tidak perlu menyebut plugin atau publish directory secara manual.
 [build]
   command = "npm run build"
 
 [build.environment]
   NODE_VERSION = "20"
+  # MAIL_DOMAIN berisi nama domain publik (dravnth.my.id), bukan rahasia.
+  # Pemindai rahasia Netlify salah menandainya, sehingga build dihentikan.
+  SECRETS_SCAN_OMIT_KEYS = "MAIL_DOMAIN"
 
 # Folder Scheduled Functions (netlify/functions/cleanup.mts).
 [functions]
