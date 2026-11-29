@@ -42,3 +42,16 @@ Header Bearer token inbox atau API key. Response: `id, sender, recipient, subjec
 Header Bearer token inbox atau API key.
 
 Semua ID inbox yang salah atau token yang salah dijawab `404` dengan pesan yang sama.
+
+
+## URL inbox berbagi (tanpa token)
+Setiap inbox aktif dapat dibuka dengan URL `https://dravnth.my.id/{alamat-email}`. Contoh: `https://dravnth.my.id/demo@dravnth.my.id`. Karena URL ini tidak meminta token, siapa pun yang mengetahui alamat dapat melihat pesan masuk. Jangan gunakan alamat ini untuk OTP atau informasi sensitif.
+
+## Hapus semua inbox milik browser
+Website menyimpan identitas browser acak dan mengirimkannya melalui header `x-dravnth-owner`. Endpoint `DELETE /api/accounts/owned` menghapus inbox yang dibuat dari browser tersebut. Identitas ini bukan akun lintas perangkat; menghapus data browser berarti kehilangan kemampuan untuk mengelompokkan inbox lama sebagai milik browser itu.
+
+## Panel admin
+Ketuk area kosong website 10 kali untuk membuka dialog admin. Kredensial diverifikasi di server. Atur `ADMIN_USERNAME`, `ADMIN_PASSWORD`, dan `ADMIN_SESSION_SECRET` di environment Netlify. `ADMIN_SESSION_SECRET` wajib acak dan minimal 32 karakter. Panel menampilkan 500 inbox terbaru, IP yang diterima dari header Netlify, user-agent perangkat, waktu, dan sumber. Tombol hapus semua inbox menghapus seluruh inbox dan pesan terkait (foreign key cascade).
+
+## Catatan privasi
+IP dan user-agent dicatat untuk audit penyalahgunaan. User-agent hanya indikasi perangkat/browser dan tidak selalu dapat mengidentifikasi model perangkat secara akurat. Inbox berbasis URL publik dapat dibaca siapa pun yang mengetahui alamatnya.

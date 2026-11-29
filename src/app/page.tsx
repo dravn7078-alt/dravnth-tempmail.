@@ -9,6 +9,8 @@ type EmailDetail = { id: string; sender: string | null; subject: string | null; 
 const STORAGE_KEY = "dravnth_accounts_v1";
 const REFRESH_SECONDS = 15;
 const BULK_MAX = 5;
+const OWNER_KEY = "dravnth_owner_v1";
+function getOwnerKey() { let key = localStorage.getItem(OWNER_KEY); if (!key) { key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "") : `${Date.now()}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`; localStorage.setItem(OWNER_KEY, key); } return key; }
 
 // Ikon ditulis sendiri (SVG sederhana).
 const Icon = {
@@ -70,6 +72,67 @@ export default function Home() {
   // hydrated = false sampai localStorage selesai dibaca. Tanpa ini, penyimpanan
   // berjalan dengan array kosong dan menimpa akun yang sudah tersimpan.
   const [hydrated, setHydrated] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminLogged, setAdminLogged] = useState(false);
+  const [adminUser, setAdminUser] = useState("");
+  const [adminPass, setAdminPass] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [adminRows, setAdminRows] = useState<any[]>([]);
+  const [adminTotal, setAdminTotal] = useState(0);
+  const [adminOffset, setAdminOffset] = useState(0);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [tapCount, setTapCount] = useState(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function ownerHeaders(): Record<string, string> { return { "x-dravnth-owner": getOwnerKey() }; }
+  function hiddenTap(event: React.MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, textarea, select, a, iframe, [role=button]")) return;
+    setTapCount((previous) => { const next = previous + 1; if (tapTimer.current) clearTimeout(tapTimer.current); tapTimer.current = setTimeout(() => setTapCount(0), 1800); if (next >= 10) { setAdminOpen(true); return 0; } return next; });
+  }
+  async function adminLogout() {
+    try {
+      await fetch("/api/admin/login", { method: "DELETE" });
+    } finally {
+      setAdminLogged(false);
+      setAdminRows([]);
+      setAdminTotal(0);
+      setAdminOffset(0);
+      setAdminUser("");
+      setAdminPass("");
+      setAdminError("");
+    }
+  }
+
+  async function adminLogin() {
+    setAdminBusy(true); setAdminError("");
+    try { const r = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: adminUser, password: adminPass }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Login gagal"); setAdminLogged(true); setAdminPass(""); await loadAdminRows(); } catch (e) { setAdminError(e instanceof Error ? e.message : "Login gagal"); } finally { setAdminBusy(false); }
+  }
+  async function loadAdminRows(offset = 0, append = false) { const r = await fetch(`/api/admin/inboxes?offset=${offset}&limit=100`, { cache: "no-store" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Gagal memuat log"); setAdminRows((prev) => append ? [...prev, ...(d.inboxes || [])] : (d.inboxes || [])); setAdminTotal(d.total || 0); setAdminOffset(offset + (d.inboxes || []).length); }
+  async function adminDeleteAll() { if (!confirm("Yakin menghapus SEMUA inbox dan seluruh pesan di dalamnya?")) return; setAdminBusy(true); try { const r=await fetch("/api/admin/inboxes",{method:"DELETE"}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"Gagal menghapus"); setAdminRows([]); setAdminTotal(0); setAdminOffset(0); alert(`${d.deleted} alamat berhasil dihapus.`); } catch(e) { setAdminError(e instanceof Error?e.message:"Gagal menghapus"); } finally { setAdminBusy(false); }
+  }
+
+  // Pulihkan status login dari cookie HttpOnly saat dialog admin dibuka.
+  useEffect(() => {
+    if (!adminOpen) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/admin/login", { cache: "no-store" });
+        const data = await response.json();
+        if (cancelled) return;
+        if (response.ok && data.authenticated) {
+          setAdminLogged(true);
+          await loadAdminRows(0, false);
+        } else {
+          setAdminLogged(false);
+        }
+      } catch {
+        if (!cancelled) setAdminError("Tidak dapat memeriksa sesi admin.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [adminOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = useMemo(() => accounts.find((a) => a.id === activeId) ?? null, [accounts, activeId]);
 
@@ -154,7 +217,7 @@ export default function Home() {
       const body = kind === "custom" ? { username: username.trim() } : {};
       const res = await fetch("/api/accounts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...ownerHeaders() },
         body: JSON.stringify(body),
       });
       const data = await res.json();
@@ -178,7 +241,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/accounts/bulk", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...ownerHeaders() },
         body: JSON.stringify({ count: bulkCount }),
       });
       const data = await res.json();
@@ -219,9 +282,15 @@ export default function Home() {
   }
 
   async function removeAccount(acc: Account) {
+    if (!confirm(`Hapus alamat ${acc.address}?`)) return;
     await fetch(`/api/accounts/${acc.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${acc.token}` } });
     setAccounts((prev) => prev.filter((a) => a.id !== acc.id));
     if (activeId === acc.id) setActiveId(null);
+  }
+
+  async function removeAllOwned() {
+    if (!confirm("Hapus semua alamat yang dibuat dari browser ini beserta seluruh pesannya?")) return;
+    setLoading(true); try { const r=await fetch("/api/accounts/owned",{method:"DELETE",headers:ownerHeaders()}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"Gagal menghapus"); setAccounts([]); setActiveId(null); setEmails([]); setDetail(null); alert(`${d.deleted} alamat berhasil dihapus.`); } catch(e) { setError(e instanceof Error?e.message:"Gagal menghapus"); } finally { setLoading(false); }
   }
 
   function copyAddress() {
@@ -238,7 +307,7 @@ export default function Home() {
   const customValid = username.trim().length >= 3;
 
   return (
-    <div className="wrap">
+    <div className="wrap" onClick={hiddenTap}>
       {/* Header */}
       <header className="box header">
         <div className="brand">
@@ -262,6 +331,7 @@ export default function Home() {
         <div className="addr-box" aria-live="polite">
           {active ? active.address : "Belum ada alamat"}
         </div>
+        {active && <p className="hint" style={{textAlign:"center",wordBreak:"break-all"}}>Link inbox: <a href={`/${encodeURIComponent(active.address)}`} target="_blank" rel="noreferrer">{`https://dravnth.my.id/${active.address}`}</a></p>}
 
         <div className="stack" style={{ marginTop: 18 }}>
           <button className="btn btn-cyan" onClick={copyAddress} disabled={!active}>
@@ -415,6 +485,10 @@ export default function Home() {
         </button>
       )}
 
+      {active && (
+        <button className="btn btn-danger btn-sm" style={{ width: "100%", marginTop: 10 }} onClick={removeAllOwned} disabled={loading}>Hapus Semua Alamat</button>
+      )}
+
       {/* Bulk creation */}
       <section className="box" style={{ padding: 20 }}>
         <p className="section-label" style={{ marginBottom: 14 }}>
@@ -440,6 +514,15 @@ export default function Home() {
         {bulkResult && <p className="bulk-result">{bulkResult}</p>}
       </section>
 
+      {adminOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Admin Dravnth" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,.82)", display:"grid", placeItems:"center", padding:16 }}>
+          <section className="box" style={{ width:"min(760px, 100%)", maxHeight:"90vh", overflow:"auto", padding:22 }}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><h2 className="detail-title">Dravnth Admin</h2><button className="btn btn-white btn-sm" onClick={()=>{setAdminOpen(false);setAdminLogged(false);}}>Tutup</button></div>
+            {!adminLogged ? <div className="stack"><p className="hint">Login administrator</p><input className="input" autoComplete="username" placeholder="Username" value={adminUser} onChange={e=>setAdminUser(e.target.value)}/><input className="input" type="password" autoComplete="current-password" placeholder="Password" value={adminPass} onChange={e=>setAdminPass(e.target.value)}/><button className="btn btn-cyan" onClick={adminLogin} disabled={adminBusy}>{adminBusy?"Memeriksa...":"Login"}</button></div> : <div className="stack"><div className="inbox-head"><b>Log pembuatan alamat</b><span className="count-pill">{adminRows.length} / {adminTotal} alamat</span></div><div className="grid2" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}}><button className="btn btn-white btn-sm" onClick={()=>loadAdminRows(0,false).catch(e=>setAdminError(e.message))}>Muat ulang</button><button className="btn btn-danger btn-sm" onClick={adminDeleteAll} disabled={adminBusy}>Hapus semua inbox</button><button className="btn btn-white btn-sm" onClick={adminLogout}>Keluar</button></div><div style={{overflowX:"auto"}}><table style={{width:"100%",fontSize:12,borderCollapse:"collapse"}}><thead><tr><th align="left">Alamat / Waktu</th><th align="left">IP</th><th align="left">Perangkat</th><th align="left">Sumber</th></tr></thead><tbody>{adminRows.map(row=><tr key={row.id} style={{borderTop:"1px solid #444"}}><td style={{padding:"9px 5px"}}>{row.address}<br/><span className="hint">{new Date(row.created_at).toLocaleString("id-ID")}</span></td><td style={{padding:"9px 5px"}}>{row.created_ip||"-"}</td><td style={{padding:"9px 5px",maxWidth:190,wordBreak:"break-word"}}>{row.device_info||"-"}</td><td style={{padding:"9px 5px"}}>{row.source}</td></tr>)}</tbody></table></div>{adminRows.length < adminTotal && <button className="btn btn-white btn-sm" onClick={()=>loadAdminRows(adminOffset,true).catch(e=>setAdminError(e.message))} disabled={adminBusy}>Muat log berikutnya</button>}</div>}
+            {adminError && <p className="error" role="alert">{adminError}</p>}
+          </section>
+        </div>
+      )}
       <p className="footer-note">Dravnth · dravnth.my.id</p>
     </div>
   );

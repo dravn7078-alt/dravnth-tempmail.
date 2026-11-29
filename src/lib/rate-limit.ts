@@ -1,22 +1,35 @@
 import { getSupabase } from "./supabase";
 
-// Counter fixed-window di Supabase, konsisten antar instance serverless.
-export async function checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
-  const supabase = getSupabase();
-  const now = new Date();
-  const { data } = await supabase.from("rate_limits").select("*").eq("key", key).maybeSingle();
+// Rate limiter atomik di PostgreSQL.
+// Jika database gagal, request ditolak (fail closed).
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number
+): Promise<boolean> {
+  try {
+    const { data, error } = await getSupabase().rpc(
+      "check_rate_limit",
+      {
+        p_key: key,
+        p_limit: limit,
+        p_window_seconds: windowSeconds,
+      }
+    );
 
-  const expired = !data || now.getTime() - new Date(data.window_start).getTime() > windowSeconds * 1000;
-  const nextCount = expired ? 1 : data.count + 1;
-  const windowStart = expired ? now.toISOString() : data.window_start;
+    if (error) {
+      console.error("[RATE_LIMIT] Database operation failed:", error.message);
+      return false;
+    }
 
-  await supabase.from("rate_limits").upsert({ key, count: nextCount, window_start: windowStart });
-  return nextCount <= limit;
+    return data === true;
+  } catch (error) {
+    console.error("[RATE_LIMIT] Operation failed:", error);
+    return false;
+  }
 }
 
-// Netlify menulis IP asli klien di x-nf-client-connection-ip. Header ini diset oleh
-// edge Netlify sendiri, sehingga klien tidak bisa memalsukannya lewat request.
-// x-forwarded-for TIDAK dipakai karena bisa diisi sembarang oleh klien.
+// Menggunakan IP yang diteruskan oleh Netlify.
 export function clientIp(req: Request): string {
   return req.headers.get("x-nf-client-connection-ip") || "unknown";
 }

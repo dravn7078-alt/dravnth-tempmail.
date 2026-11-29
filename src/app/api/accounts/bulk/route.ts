@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { generateToken, hashToken, randomUsername } from "@/lib/tokens";
 import { isBotAuthorized } from "@/lib/api-auth";
+import { ownerHash } from "@/lib/owner";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { INBOX_TTL_MINUTES, MAIL_DOMAIN, MAX_BULK_ACCOUNTS, PUBLIC_BULK_MAX } from "@/lib/constants";
 
@@ -19,6 +20,9 @@ export async function POST(req: Request) {
     }
   }
   const maxAllowed = bot ? MAX_BULK_ACCOUNTS : PUBLIC_BULK_MAX;
+  const owner = bot ? null : ownerHash(req);
+  const ip = clientIp(req);
+  const deviceInfo = (req.headers.get("user-agent") || "unknown").slice(0, 500);
 
   let count = 0;
   try {
@@ -54,6 +58,9 @@ export async function POST(req: Request) {
           token_hash: hashToken(token),
           expires_at: expiresAt,
           source: bot ? "bot" : "bulk",
+          owner_hash: owner,
+          created_ip: ip,
+          device_info: deviceInfo,
         })
         .select("id, address, created_at, expires_at")
         .single();

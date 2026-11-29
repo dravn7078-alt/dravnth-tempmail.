@@ -19,6 +19,7 @@ import {
 } from "@/lib/rate-limit";
 
 import { isBotAuthorized } from "@/lib/api-auth";
+import { ownerHash } from "@/lib/owner";
 
 import {
   INBOX_TTL_MINUTES,
@@ -36,6 +37,8 @@ export async function POST(req: Request) {
   try {
     // 1. Rate limit
     const ip = clientIp(req);
+    const owner = ownerHash(req);
+    const deviceInfo = (req.headers.get("user-agent") || "unknown").slice(0, 500);
 
     const allowed = await checkRateLimit(
       `create:${ip}`,
@@ -116,6 +119,9 @@ export async function POST(req: Request) {
           token_hash: hashToken(token),
           expires_at: expiresAt,
           source: "web",
+          owner_hash: owner,
+          created_ip: ip,
+          device_info: deviceInfo,
         })
         .select("id, address, created_at, expires_at")
         .single();

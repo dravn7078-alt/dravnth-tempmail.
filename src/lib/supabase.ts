@@ -1,50 +1,44 @@
-
 import { createClient } from "@supabase/supabase-js";
 import { env } from "./env";
 
-// Hanya digunakan di server.
-// Jangan pernah import file ini ke komponen client.
-
+// Server only. Jangan import ke komponen client.
 export function getSupabase() {
-  const url = env.supabaseUrl();
-  const key = env.supabaseServiceRoleKey();
+  const url = env.supabaseUrl().trim();
+  const key = env.supabaseServiceRoleKey().trim();
 
-  // Pemeriksaan jenis key tanpa mencetak isi key.
-  let keyRole = "unknown";
+  let keyType = "invalid";
 
-  if (key.startsWith("sb_secret_")) {
-    keyRole = "secret_key";
+  if (/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(key)) {
+    keyType = "secret_api_key";
   } else if (key.startsWith("sb_publishable_")) {
-    keyRole = "publishable_key";
+    throw new Error(
+      "Supabase publishable key tidak boleh digunakan di server"
+    );
   } else {
     try {
+      const parts = key.split(".");
+      if (parts.length !== 3) throw new Error("Invalid JWT");
+
       const payload = JSON.parse(
-        Buffer.from(
-          key.split(".")[1],
-          "base64url"
-        ).toString("utf8")
+        Buffer.from(parts[1], "base64url").toString("utf8")
       );
 
-      keyRole = payload.role || "unknown";
+      if (payload.role !== "service_role") {
+        throw new Error("JWT bukan service_role");
+      }
+
+      keyType = "service_role_jwt";
     } catch {
-      keyRole = "invalid_or_unknown";
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY harus berupa Secret API Key atau service_role JWT yang valid"
+      );
     }
   }
 
   console.info("[DRAVNTH SUPABASE CHECK]", {
     host: new URL(url).host,
-    keyRole,
-    keyLength: key.length,
+    keyType,
   });
-
-  if (
-    keyRole === "publishable_key" ||
-    keyRole === "invalid_or_unknown"
-  ) {
-    throw new Error(
-      "SUPABASE_SERVICE_ROLE_KEY bukan Secret API Key atau service_role JWT yang valid"
-    );
-  }
 
   return createClient(url, key, {
     auth: {
