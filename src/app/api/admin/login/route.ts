@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import {
@@ -41,11 +42,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body)
-  ) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json(
       { error: "Format login tidak valid" },
       { status: 400 }
@@ -57,20 +54,40 @@ export async function POST(req: Request) {
     password?: unknown;
   };
 
-  const username = process.env.ADMIN_USERNAME || "";
-  const password = process.env.ADMIN_PASSWORD || "";
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+
+  // Tidak pernah mencetak isi credential ke log.
+  if (!username || !password || !sessionSecret || sessionSecret.length < 32) {
+    console.error("[DRAVNTH ADMIN CONFIG]", {
+      usernameConfigured: Boolean(username),
+      passwordConfigured: Boolean(password),
+      sessionSecretConfigured: Boolean(sessionSecret),
+      sessionSecretLengthValid: Boolean(sessionSecret && sessionSecret.length >= 32),
+    });
+
+    return NextResponse.json(
+      { error: "Konfigurasi admin belum lengkap. Periksa Environment Variables Netlify." },
+      { status: 500 }
+    );
+  }
 
   const inputUsername =
-    typeof input.username === "string" ? input.username : "";
+    typeof input.username === "string" ? input.username.trim() : "";
+
   const inputPassword =
     typeof input.password === "string" ? input.password : "";
 
-  if (
-    !username ||
-    !password ||
-    !equal(inputUsername, username) ||
-    !equal(inputPassword, password)
-  ) {
+  const usernameMatch = equal(inputUsername, username.trim());
+  const passwordMatch = equal(inputPassword, password);
+
+  if (!usernameMatch || !passwordMatch) {
+    console.warn("[DRAVNTH ADMIN LOGIN]", {
+      usernameMatch,
+      passwordMatch,
+    });
+
     return NextResponse.json(
       { error: "Username atau password salah" },
       { status: 401 }
